@@ -12,6 +12,7 @@ import json
 import smtplib
 import ssl
 import urllib.request
+import urllib.error
 from email.message import EmailMessage
 from email.utils import parseaddr
 
@@ -55,9 +56,13 @@ def _enviar_con_brevo(cfg, destino, nombre, asunto, texto, html):
         },
         method="POST",
     )
-    with urllib.request.urlopen(peticion, timeout=15) as respuesta:
-        if respuesta.status >= 300:
-            raise RuntimeError(f"Brevo respondió {respuesta.status}")
+    try:
+        with urllib.request.urlopen(peticion, timeout=15) as respuesta:
+            if respuesta.status >= 300:
+                raise RuntimeError(f"Brevo respondió {respuesta.status}")
+    except urllib.error.HTTPError as e:
+        detalle = e.read().decode("utf-8", errors="replace")
+        raise RuntimeError(f"Brevo respondió {e.code}: {detalle}") from e
 
 
 def enviar_correo_recuperacion(usuario, enlace):
