@@ -38,6 +38,8 @@ class Config:
 
     # ---------- Correo ----------
     # En Render gratis usa BREVO_API_KEY (Render bloquea SMTP). En local puedes usar SMTP.
+    RESEND_API_KEY = os.getenv("RESEND_API_KEY", "")
+    RESEND_FROM = os.getenv("RESEND_FROM") or "EVESAT <onboarding@resend.dev>"
     BREVO_API_KEY = os.getenv("BREVO_API_KEY", "")
     MAIL_SERVER = os.getenv("MAIL_SERVER", "")
     MAIL_PORT = int(os.getenv("MAIL_PORT", "587"))

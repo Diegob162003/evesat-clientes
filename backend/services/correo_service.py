@@ -63,6 +63,32 @@ def _enviar_con_brevo(cfg, destino, nombre, asunto, texto, html):
     except urllib.error.HTTPError as e:
         detalle = e.read().decode("utf-8", errors="replace")
         raise RuntimeError(f"Brevo respondió {e.code}: {detalle}") from e
+    
+def _enviar_con_resend(cfg, destino, asunto, texto, html):
+    cuerpo = {
+        "from": cfg["RESEND_FROM"],
+        "to": [destino],
+        "subject": asunto,
+        "text": texto,
+        "html": html,
+    }
+    peticion = urllib.request.Request(
+        "https://api.resend.com/emails",
+        data=json.dumps(cuerpo).encode("utf-8"),
+        headers={
+            "Authorization": f"Bearer {cfg['RESEND_API_KEY']}",
+            "Content-Type": "application/json",
+            "User-Agent": "evesat-clientes/1.0",
+        },
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(peticion, timeout=15) as respuesta:
+            if respuesta.status >= 300:
+                raise RuntimeError(f"Resend respondió {respuesta.status}")
+    except urllib.error.HTTPError as e:
+        detalle = e.read().decode("utf-8", errors="replace")
+        raise RuntimeError(f"Resend respondió {e.code}: {detalle}") from e  
 
 
 def enviar_correo_recuperacion(usuario, enlace):
@@ -74,6 +100,10 @@ def enviar_correo_recuperacion(usuario, enlace):
         f"(vence en {minutos} minutos):\n{enlace}\n\nSi no fuiste tú, ignora este correo."
     )
     html = _html_recuperacion(usuario.nombre, enlace, minutos)
+    
+    if cfg["RESEND_API_KEY"]:
+        _enviar_con_resend(cfg, usuario.correo, asunto, texto, html)
+        return
 
     if cfg["BREVO_API_KEY"]:
         _enviar_con_brevo(cfg, usuario.correo, usuario.nombre, asunto, texto, html)
