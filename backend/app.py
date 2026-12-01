@@ -8,6 +8,8 @@ from flask_cors import CORS
 from config import Config
 from database import db
 from models.cliente import Cliente
+from models.usuario import Usuario
+from routes.auth_routes import auth_bp
 from routes.cliente_routes import clientes_bp
 
 CLIENTES_INICIALES = [
@@ -26,6 +28,7 @@ def create_app():
 
     CORS(app, resources={r"/api/*": {"origins": app.config["CORS_ORIGINS"]}})
     db.init_app(app)
+    app.register_blueprint(auth_bp)
     app.register_blueprint(clientes_bp)
 
     @app.get("/api/health")
@@ -45,6 +48,16 @@ def create_app():
         db.create_all()
         if Cliente.query.count() == 0:
             db.session.add_all(Cliente(**c) for c in CLIENTES_INICIALES)
+            db.session.commit()
+        
+        if Usuario.query.count() == 0:
+            admin = Usuario(
+                nombre=app.config["ADMIN_NOMBRE"],
+                correo=app.config["ADMIN_CORREO"].strip().lower(),
+                rol="Administrador",
+            )
+            admin.set_password(app.config["ADMIN_PASSWORD"])
+            db.session.add(admin)
             db.session.commit()
 
     return app

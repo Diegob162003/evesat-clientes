@@ -1,5 +1,7 @@
 // Servicio que se comunica con el backend Flask (API REST de clientes).
 // La URL del backend se toma de la variable VITE_API_URL (archivo .env del frontend).
+
+import { sesion } from "./auth";
 const API_URL = (import.meta.env.VITE_API_URL ?? "http://localhost:5000").replace(/\/$/, "");
 
 export type EstadoCliente = "Activo" | "Inactivo";
@@ -39,14 +41,25 @@ export class ApiError extends Error {
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   let res: Response;
   try {
+    // Cada petición lleva el JWT en el header Authorization (el backend lo exige).
+    const token = sesion.getToken();
     res = await fetch(`${API_URL}${path}`, {
       ...options,
-      headers: { "Content-Type": "application/json", ...(options.headers ?? {}) },
+      headers: {
+        "Content-Type": "application/json",
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        ...(options.headers ?? {}),
+      },
     });
   } catch {
     throw new ApiError(0, "No se pudo conectar con el servidor.");
   }
   const data = await res.json().catch(() => ({}));
+  // 401 = no hay sesión o el token venció: se borra la sesión y se vuelve al login.
+  if (res.status === 401) {
+    sesion.cerrar();
+    window.location.href = "/login";
+  }
   if (!res.ok) {
     throw new ApiError(res.status, data.mensaje ?? "Ocurrió un error.", data.errores ?? {});
   }
